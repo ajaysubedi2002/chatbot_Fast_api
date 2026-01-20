@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAG Chatbot - Document Q&A</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h1 class="logo">📚 RAG Chat</h1>
+                <p class="logo-subtitle">Document Q&A System</p>
+            </div>
+
+            <div class="sidebar-section">
+                <h3 class="section-title">Upload Document</h3>
+                <div class="upload-area" id="uploadArea">
+                    <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="17 8 12 3 7 8"></polyline>
+                        <line x1="12" y1="3" x2="12" y2="15"></line>
+                    </svg>
+                    <p class="upload-text">Drag & drop PDF or click to select</p>
+                    <input type="file" id="pdfInput" accept=".pdf" style="display: none;">
+                </div>
+                <div id="uploadStatus" class="upload-status"></div>
+            </div>
+
+            <div class="sidebar-section">
+                <h3 class="section-title">Settings</h3>
+                <div class="setting-group">
+                    <label for="chunkSize">Chunk Size:</label>
+                    <input type="number" id="chunkSize" min="100" max="2000" value="1000" class="input-field">
+                </div>
+                <div class="setting-group">
+                    <label for="chunkOverlap">Chunk Overlap:</label>
+                    <input type="number" id="chunkOverlap" min="0" max="500" value="200" class="input-field">
+                </div>
+                <div class="setting-group">
+                    <label for="topK">Top Results:</label>
+                    <input type="number" id="topK" min="1" max="20" value="5" class="input-field">
+                </div>
+            </div>
+
+            <div class="sidebar-section">
+                <h3 class="section-title">Collection</h3>
+                <div class="collection-info">
+                    <p class="collection-label">Active Collection:</p>
+                    <p class="collection-name">sample</p>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Header -->
+            <header class="header">
+                <h2>Chat with Your Documents</h2>
+                <p class="header-subtitle">Ask questions about your uploaded PDFs</p>
+            </header>
+
+            <!-- Chat Container -->
+            <div class="chat-container">
+                <div class="messages" id="messagesContainer">
+                    <div class="message bot-message">
+                        <div class="message-avatar">🤖</div>
+                        <div class="message-content">
+                            <p>Hello! 👋 Welcome to RAG Chat. I'm ready to help you find information from your uploaded documents. Please upload a PDF to get started!</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Input Area -->
+            <div class="input-area">
+                <div class="input-wrapper">
+                    <input 
+                        type="text" 
+                        id="queryInput" 
+                        class="query-input" 
+                        placeholder="Ask a question about your documents..."
+                        autocomplete="off"
+                    >
+                    <button id="sendBtn" class="send-btn" title="Send message">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="22" y1="2" x2="11" y2="13"></line>
+                            <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                        </svg>
+                    </button>
+                </div>
+                <div class="input-hints">
+                    <span class="hint">💡 Tip: Ask specific questions for better answers</span>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Loading Modal -->
+    <div class="modal" id="loadingModal">
+        <div class="modal-content">
+            <div class="spinner"></div>
+            <p id="loadingText">Processing...</p>
+        </div>
+    </div>
+
+    <!-- Error Toast -->
+    <div class="toast" id="errorToast"></div>
+
+    <script src="script.js"></script>
+</body>
+</html>
