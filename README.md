@@ -124,17 +124,13 @@ POST /query
 ```
 Send a question to retrieve relevant information from uploaded documents.
 
-### Get Collections
+### chat
 ```http
-GET /collections
+post /chat
 ```
-List all available document collections in the vector database.
+ask the querry related to the pdf .
 
-### Delete Collection
-```http
-DELETE /collections/{collection_name}
-```
-Remove a collection from the vector database.
+
 
 ## 🔧 Key Technologies
 

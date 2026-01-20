@@ -1,4 +1,4 @@
-./chroma_db
+chroma_db/
 .env
 env/
 __pycache__/
