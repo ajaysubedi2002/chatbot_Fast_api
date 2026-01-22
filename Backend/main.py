@@ -84,7 +84,7 @@ async def upload_pdf(
             # Split documents
             chunks = split_documents(documents, chunk_size=chunk_size, chunk_overlap=chunk_overlap)
             
-            collection_name = "sample"
+            collection_name = os.path.splitext(file.filename)[0]
             
             # Create embeddings and store in Chroma
             num_chunks = create_embeddings_and_store(
@@ -100,7 +100,8 @@ async def upload_pdf(
                     "filename": file.filename,
                     "chunks_created": num_chunks,
                     "total_documents": len(documents),
-                    "chroma_db_path": CHROMA_DB_PATH
+                    "chroma_db_path": CHROMA_DB_PATH,
+                    "collection_name": collection_name
                 }
             )
     
@@ -116,7 +117,8 @@ async def upload_pdf(
 @app.post("/query")
 async def query_documents(
     query: str = Query(..., min_length=1),
-    top_k: int = Query(5, ge=1, le=50)
+    top_k: int = Query(5, ge=1, le=50),
+    collection_name:str= Query(None)
 ):
     """
     Query the vector store to retrieve relevant documents across all collections.
@@ -131,7 +133,8 @@ async def query_documents(
     try:
         results = query_vector_store(
             query,
-            top_k=top_k
+            top_k = top_k,
+            collection_name = collection_name 
         )
         
         if not results:
@@ -160,6 +163,7 @@ async def query_documents(
             status_code=500,
             detail=f"Error querying documents: {str(e)}"
         )
+        
 @app.post("/chat")
 async def chat_with_documents(
     query: str = Query(..., min_length=1),
@@ -167,7 +171,7 @@ async def chat_with_documents(
     top_k: int = Query(5, ge=1, le=50)
 ):
     """
-    Chat with your documents using tinyllama.
+    Chat with your documents using ti.
     Retrieves relevant documents and generates an AI response.
     
     Args:
@@ -200,6 +204,7 @@ async def chat_with_documents(
             status_code=500,
             detail=f"Error generating response: {str(e)}"
         )
+        
 @app.post("/text-to-speech")
 async def text_to_speech(
     text: str = Query(..., min_length=1),

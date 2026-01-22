@@ -10,7 +10,7 @@ let isPlaying = false;
 
 let uploadedFileName = sessionStorage.getItem('uploadedFileName') || null;
 let isLoading = false;
-let currentCollectionName = 'sample';
+let currentCollectionName = sessionStorage.getItem('collectionName') || 'sample';
 
 const uploadArea = document.getElementById('uploadArea');
 const pdfInput = document.getElementById('pdfInput');
@@ -24,6 +24,7 @@ const errorToast = document.getElementById('errorToast');
 const chunkSizeInput = document.getElementById('chunkSize');
 const chunkOverlapInput = document.getElementById('chunkOverlap');
 const topKInput = document.getElementById('topK');
+const collectionNameDisplay = document.getElementById('collectionNameDisplay');
 
 document.addEventListener('DOMContentLoaded', () => {
     document.addEventListener('submit', (e) => {
@@ -151,6 +152,9 @@ async function uploadPdf(file) {
             uploadedFileName = data.filename;
             sessionStorage.setItem('uploadedFileName', data.filename);
             sessionStorage.setItem('chunksCreated', data.chunks_created);
+            currentCollectionName = data.collection_name || currentCollectionName;
+            sessionStorage.setItem('collectionName', currentCollectionName);
+            updateCollectionDisplay(currentCollectionName);
             
             uploadStatus.className = 'upload-status success';
             uploadStatus.textContent = `${data.filename}\n${data.chunks_created} chunks created`;
@@ -170,12 +174,22 @@ async function uploadPdf(file) {
 }
 
 function restoreUploadStatus() {
-    if (uploadedFileName) {
-        const chunksCreated = sessionStorage.getItem('chunksCreated') || 'unknown';
+    const storedFileName = sessionStorage.getItem('uploadedFileName');
+    const chunksCreated = sessionStorage.getItem('chunksCreated') || 'unknown';
+    const storedCollection = sessionStorage.getItem('collectionName');
+
+    if (storedFileName) {
+        uploadedFileName = storedFileName;
         uploadStatus.className = 'upload-status success';
-        uploadStatus.textContent = `${uploadedFileName}\n${chunksCreated} chunks created`;
-        console.log('Restored upload status:', uploadedFileName);
+        uploadStatus.textContent = `${storedFileName}\n${chunksCreated} chunks created`;
+        console.log('Restored upload status:', storedFileName);
     }
+
+    if (storedCollection) {
+        currentCollectionName = storedCollection;
+    }
+
+    updateCollectionDisplay(currentCollectionName);
 }
 
 async function sendQuery() {
@@ -440,4 +454,12 @@ function resetAllTTSButtons() {
         btn.classList.remove('playing', 'loading');
         btn.querySelector('.tts-text').textContent = 'Listen';
     });
+}
+
+function updateCollectionDisplay(name) {
+    if (!collectionNameDisplay) {
+        return;
+    }
+    const displayName = name && name.trim() ? name : 'sample';
+    collectionNameDisplay.textContent = displayName;
 }

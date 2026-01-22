@@ -6,21 +6,17 @@ from langchain_chroma import Chroma
 from ollama import Client
 from fastapi import HTTPException
 from dotenv import load_dotenv
+from typing import List, Dict, Any
+from langchain_ollama import ChatOllama
+from langchain_ollama import OllamaEmbeddings
+import os
 load_dotenv()
 
-from typing import List, Dict, Any
-import os
+# from typing import Dict, Any
+# from langchain_community.chat_models import ChatOllama
 
+EMBEDDING_MODEL_NAME = "mxbai-embed-large:latest"
 
-# Configuration
-# HuggingFace Embedding Model
-EMBEDDING_MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
-
-# Google Generative AI Chat Model
-# CHAT_MODEL = "gemini-2.5-flash"
-# GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY", "")  # Set via environment variable
-
-# Chroma Database Path
 CHROMA_DB_PATH = "./chroma_db"  # Relative path to Chroma database
 
 
@@ -67,9 +63,8 @@ def get_embeddings_model():
     Returns:
         HuggingFaceEmbeddings instance wrapping SentenceTransformer
     """
-    embeddings = HuggingFaceEmbeddings(model_name=EMBEDDING_MODEL_NAME)
+    embeddings = OllamaEmbeddings(model=EMBEDDING_MODEL_NAME,)
     return embeddings
-
 
 def create_embeddings_and_store(split_docs: List[Any], collection_name: str) -> int:
     
@@ -88,7 +83,7 @@ def create_embeddings_and_store(split_docs: List[Any], collection_name: str) -> 
         
         # Create Chroma vector store
         vectorstore = Chroma(
-            collection_name="sample",
+            collection_name=collection_name,
             embedding_function=embeddings,
             persist_directory=CHROMA_DB_PATH,
             
@@ -103,9 +98,9 @@ def create_embeddings_and_store(split_docs: List[Any], collection_name: str) -> 
         raise Exception(f"Error creating embeddings and storing: {str(e)}")
 
 
-def query_vector_store(query_text: str,top_k: int = 5) -> List[Dict[str, Any]]:
+def query_vector_store(query_text: str, collection_name: str, top_k: int = 5) -> List[Dict[str, Any]]:
     """
-    Query the vector store for relevant documents across all collections.
+    Query the vector store for relevant documents in the specified collection.
     
     Args:
         query_text: Query string
@@ -121,10 +116,9 @@ def query_vector_store(query_text: str,top_k: int = 5) -> List[Dict[str, Any]]:
         vectorstore = Chroma(
             persist_directory=CHROMA_DB_PATH,
             embedding_function=embeddings,
-            collection_name='sample'
+            collection_name=collection_name
             
-        )
-        
+        )        
         search_results = vectorstore.similarity_search_with_score(
             query_text,
             k=top_k
@@ -135,74 +129,105 @@ def query_vector_store(query_text: str,top_k: int = 5) -> List[Dict[str, Any]]:
             results.append({
                 "content": doc.page_content,
                 "metadata": doc.metadata,
-                "similarity_score": float(score)
+                "distance": float(score)
             })
         
         return results
     
     except Exception as e:
         raise Exception(f"Error querying vector store: {str(e)}")
+    
+# def generate_response(query_text: str, collection_name: str, top_k: int = 5) -> Dict[str, Any]:
+#     """
+#     Generate a response using Google Gemini based on retrieved documents.
+    
+#     Args:
+#         query_text: User query
+#         collection_name: Name of the Chroma collection
+#         top_k: Number of documents to retrieve
+    
+#     Returns:
+#         Dictionary with generated response and sources
+#     """
+#     try:
+#         # Retrieve relevant documents
+#         retrieved_docs = query_vector_store(
+#             query_text,
+#             top_k=top_k,
+#             collection_name=collection_name
+#         )
+        
+#         if not retrieved_docs:
+#             return {
+#                 "query": query_text,
+#                 "response": "No relevant documents found to answer your query.",
+#                 "sources": [],
+#                 "collection_name": collection_name
+#             }
+        
+#         # Build context from retrieved documents
+#         context = "\n\n".join([
+#             f"Document {i+1}: {doc['content']}"
+#             for i, doc in enumerate(retrieved_docs)
+#         ])        
+#         prompt = f"""Based on the following context, answer the user's question. if the context does not provide enough information, respond with "I don't know". Context for the querry is :{context} User Question: {query_text}"""
+#         llm = ChatOllama(model="gemini-3-flash-preview:latest",temperature=0)
+#         response_text = llm.invoke(prompt).content                      
+#         return {
+#             "query": query_text,
+#             "response": response_text,
+#             "collection_name": collection_name
+#         }
+    
+#     except Exception as e:
+#         raise Exception(f"Error generating response: {str(e)}")
 
-
-
-def generate_response(query_text: str, collection_name: str = "sample", top_k: int = 5) -> Dict[str, Any]:
+def generate_response(query_text: str,collection_name: str, top_k: int = 5) -> Dict[str, Any]:
     """
-    Generate a response using Google Gemini based on retrieved documents.
-    
-    Args:
-        query_text: User query
-        collection_name: Name of the Chroma collection
-        top_k: Number of documents to retrieve
-    
-    Returns:
-        Dictionary with generated response and sources
+    Generate a response using a local Ollama model based on retrieved documents.
     """
     try:
-        # Retrieve relevant documents
         retrieved_docs = query_vector_store(
-            query_text,
-            top_k=top_k
+            query_text=query_text,
+            collection_name=collection_name,
+            top_k=top_k,
         )
-        
+
         if not retrieved_docs:
             return {
                 "query": query_text,
                 "response": "No relevant documents found to answer your query.",
                 "sources": [],
-                "collection_name": collection_name
+                "collection_name": collection_name,
             }
-        
-        # Build context from retrieved documents
-        context = "\n\n".join([
-            f"Document {i+1}: {doc['content']}"
-            for i, doc in enumerate(retrieved_docs)
-        ])
-        
-        # Create prompt with context
-        prompt = f"""Based on the following context, answer the user's question. if the context does not provide enough information, respond with "I don't know".Context:{context}User Question: {query_text}"""
-        # api_key = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
-        # if not api_key:
-        #     raise ValueError("API key not found. Set GOOGLE_API_KEY or GEMINI_API_KEY environment variable.")
-        # # Initialize the client
-        client = Client()
-        model_name = "tinyllama:latest" 
 
-        # Generate a response from the model
-        response = client.chat(model=model_name, messages=[{"role": "user", "content": prompt}])
+        context = "\n\n".join(
+            f"Document {i+1}:\n{doc['content']}"
+            for i, doc in enumerate(retrieved_docs)
+        )
+
+        prompt = f"""
+        You are a helpful assistant. Answer the question strictly using the provided context. If the answer is not contained in the context, reply exactly with: "I don't know"<context>{context}</context> Question:  {query_text}"""
+
+        llm = ChatOllama(
+            model="gemini-3-flash-preview:latest",
+            temperature=0
+        )
+
+        response = llm.invoke(prompt)
+        # response = llm.invoke("what is attentions in transformers?")
+        # print("This is the response2:", response2.content.strip())
         
-        response_text = response.message.content if hasattr(response, 'message') else str(response)
-        
-        # llm = ChatGoogleGenerativeAI(model="gemini-2.5-flash", temperature=0, google_api_key=api_key)  
-                
-        # # Generate response
-        # response = llm.invoke(prompt)
-                      
+
         return {
             "query": query_text,
-            "response": response_text,
-            "collection_name": collection_name
+            "response": response.content.strip(),
+            # "response2": response2.content.strip(),                       
+            "sources": [doc["metadata"] for doc in retrieved_docs],
+            "collection_name": collection_name,
         }
-    
+
     except Exception as e:
-        raise Exception(f"Error generating response: {str(e)}")
+        raise RuntimeError(f"Error generating response: {e}")
+
 
