@@ -1,6 +1,9 @@
 from fastapi import FastAPI, File, UploadFile, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+import io
+import edge_tts
+from fastapi.responses import StreamingResponse
 import os
 import tempfile
 from typing import Optional, List
@@ -157,13 +160,6 @@ async def query_documents(
             status_code=500,
             detail=f"Error querying documents: {str(e)}"
         )
-
-
-
-
-
-
-
 @app.post("/chat")
 async def chat_with_documents(
     query: str = Query(..., min_length=1),
@@ -204,4 +200,43 @@ async def chat_with_documents(
             status_code=500,
             detail=f"Error generating response: {str(e)}"
         )
-
+@app.post("/text-to-speech")
+async def text_to_speech(
+    text: str = Query(..., min_length=1),
+    voice: str = Query("en-US-AriaNeural")
+):
+    """
+    Convert text to speech using Microsoft Edge TTS.
+    
+    Args:
+        text: Text to convert to speech
+        voice: Voice ID (e.g., "en-US-AriaNeural", "en-US-GuyNeural")
+    
+    Returns:
+        Audio stream in MP3 format
+    """
+    try:
+        # Create a bytes buffer to store audio
+        audio_buffer = io.BytesIO()
+        
+        # Generate speech
+        communicate = edge_tts.Communicate(text, voice)
+        
+        # Save audio to buffer
+        async for chunk in communicate.stream():
+            if chunk["type"] == "audio":
+                audio_buffer.write(chunk["data"])
+        
+        audio_buffer.seek(0)
+        
+        return StreamingResponse(
+            iter([audio_buffer.getvalue()]),
+            media_type="audio/mpeg",
+            headers={"Content-Disposition": "attachment; filename=speech.mp3"}
+        )
+    
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Error generating speech: {str(e)}"
+        )

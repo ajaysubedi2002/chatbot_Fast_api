@@ -1,17 +1,17 @@
-// Configuration
 const API_BASE_URL = 'http://localhost:8000';
 const API_ENDPOINTS = {
     uploadPdf: `${API_BASE_URL}/upload-pdf`,
     query: `${API_BASE_URL}/query`,
     chat: `${API_BASE_URL}/chat`,
+    tts: `${API_BASE_URL}/text-to-speech`,
 };
+let currentAudio = null;
+let isPlaying = false;
 
-// State Management - with persistence
 let uploadedFileName = sessionStorage.getItem('uploadedFileName') || null;
 let isLoading = false;
 let currentCollectionName = 'sample';
 
-// DOM Elements
 const uploadArea = document.getElementById('uploadArea');
 const pdfInput = document.getElementById('pdfInput');
 const uploadStatus = document.getElementById('uploadStatus');
@@ -26,7 +26,6 @@ const chunkOverlapInput = document.getElementById('chunkOverlap');
 const topKInput = document.getElementById('topK');
 
 document.addEventListener('DOMContentLoaded', () => {
-    // Prevent any form submissions on the page
     document.addEventListener('submit', (e) => {
         e.preventDefault();
         return false;
@@ -38,7 +37,6 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function setupEventListeners() {
-    // Prevent any default form submission behavior
     uploadArea.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -110,7 +108,6 @@ function handleFileSelect(e) {
     if (files.length > 0) {
         uploadPdf(files[0]);
     }
-    // Reset the input value to allow re-uploading the same file
     e.target.value = '';
     return false;
 }
@@ -152,14 +149,13 @@ async function uploadPdf(file) {
 
         if (data.status === 'success') {
             uploadedFileName = data.filename;
-            // Persist to sessionStorage so it survives reloads
             sessionStorage.setItem('uploadedFileName', data.filename);
             sessionStorage.setItem('chunksCreated', data.chunks_created);
             
             uploadStatus.className = 'upload-status success';
-            uploadStatus.textContent = `✓ ${data.filename}\n${data.chunks_created} chunks created`;
+            uploadStatus.textContent = `${data.filename}\n${data.chunks_created} chunks created`;
             
-            addMessage('bot', `📄 Great! I've processed "${data.filename}" with ${data.chunks_created} chunks. Feel free to ask me questions about this document!`);
+            addMessage('bot', `Great! I've processed "${data.filename}" with ${data.chunks_created} chunks. Feel free to ask me questions about this document!`);
             
             showToast(`Successfully uploaded and processed "${data.filename}"!`, 'success');
         }
@@ -174,11 +170,10 @@ async function uploadPdf(file) {
 }
 
 function restoreUploadStatus() {
-    // Restore upload status if page was reloaded
     if (uploadedFileName) {
         const chunksCreated = sessionStorage.getItem('chunksCreated') || 'unknown';
         uploadStatus.className = 'upload-status success';
-        uploadStatus.textContent = `✓ ${uploadedFileName}\n${chunksCreated} chunks created`;
+        uploadStatus.textContent = `${uploadedFileName}\n${chunksCreated} chunks created`;
         console.log('Restored upload status:', uploadedFileName);
     }
 }
@@ -224,7 +219,7 @@ async function sendQuery() {
         }
     } catch (error) {
         console.error('Query error:', error);
-        addMessage('bot', `❌ Error: ${error.message}. Please try again.`);
+        addMessage('bot', `Error: ${error.message}. Please try again.`);
         showError(`Query failed: ${error.message}`);
     } finally {
         setLoading(false);
@@ -246,6 +241,21 @@ function addMessage(sender, text) {
     p.innerHTML = formattedText;
 
     contentDiv.appendChild(p);
+
+    if (sender === 'bot') {
+        const ttsButton = document.createElement('button');
+        ttsButton.className = 'tts-button';
+        ttsButton.innerHTML = `
+            <svg class="speaker-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            </svg>
+            <span class="tts-text">Listen</span>
+        `;
+        ttsButton.title = 'Listen to this message';
+        ttsButton.onclick = () => playTextToSpeech(text, ttsButton);
+        contentDiv.appendChild(ttsButton);
+    }
 
     const avatarDiv = document.createElement('div');
     avatarDiv.className = 'message-avatar';
@@ -300,7 +310,7 @@ function setLoading(loading, message = '') {
 }
 
 function showError(message) {
-    errorToast.textContent = `⚠️ ${message}`;
+    errorToast.textContent = `${message}`;
     errorToast.className = 'toast show';
     setTimeout(() => {
         errorToast.classList.remove('show');
@@ -325,11 +335,11 @@ async function checkBackendConnection() {
         if (response.ok) {
             const data = await response.json();
             console.log('Backend connected:', data);
-            addMessage('bot', '✅ Backend connected! You can now upload documents and ask questions.');
+            addMessage('bot', 'Backend connected! You can now upload documents and ask questions.');
         }
     } catch (error) {
         console.error('Backend connection failed:', error);
-        addMessage('bot', '⚠️ Cannot reach the backend server. Make sure it\'s running on http://localhost:8000');
+        addMessage('bot', 'Cannot reach the backend server. Make sure it\'s running on http://localhost:8000');
         showError('Backend server is not running. Please start the FastAPI server.');
     }
 }
@@ -340,5 +350,94 @@ function formatTimestamp() {
         hour: '2-digit', 
         minute: '2-digit',
         hour12: true 
+    });
+}
+
+async function playTextToSpeech(text, button) {
+    try {
+        if (currentAudio && isPlaying) {
+            currentAudio.pause();
+            currentAudio = null;
+            isPlaying = false;
+            resetAllTTSButtons();
+            return;
+        }
+
+        button.classList.add('loading');
+        button.querySelector('.tts-text').textContent = 'Loading...';
+
+        const cleanText = cleanTextForTTS(text);
+
+        const response = await fetch(
+            `${API_ENDPOINTS.tts}?text=${encodeURIComponent(cleanText)}&voice=en-US-AriaNeural`,
+            {
+                method: 'POST',
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error(`TTS failed: ${response.status}`);
+        }
+        const audioBlob = await response.blob();
+        const audioUrl = URL.createObjectURL(audioBlob);
+        currentAudio = new Audio(audioUrl);
+        
+        currentAudio.onplay = () => {
+            isPlaying = true;
+            button.classList.remove('loading');
+            button.classList.add('playing');
+            button.querySelector('.tts-text').textContent = 'Stop';
+        };
+
+        currentAudio.onended = () => {
+            isPlaying = false;
+            button.classList.remove('playing');
+            button.querySelector('.tts-text').textContent = 'Listen';
+            URL.revokeObjectURL(audioUrl);
+            currentAudio = null;
+        };
+
+        currentAudio.onerror = () => {
+            isPlaying = false;
+            button.classList.remove('loading', 'playing');
+            button.querySelector('.tts-text').textContent = 'Listen';
+            showError('Error playing audio');
+            URL.revokeObjectURL(audioUrl);
+            currentAudio = null;
+        };
+
+        await currentAudio.play();
+
+    } catch (error) {
+        console.error('TTS error:', error);
+        button.classList.remove('loading', 'playing');
+        button.querySelector('.tts-text').textContent = 'Listen';
+        showError(`Failed to generate speech: ${error.message}`);
+        isPlaying = false;
+        currentAudio = null;
+    }
+}
+
+function cleanTextForTTS(text) {
+    let cleaned = text.replace(/\*\*(.*?)\*\*/g, '$1'); 
+    cleaned = cleaned.replace(/`([^`]+)`/g, '$1'); 
+    cleaned = cleaned.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1'); 
+    
+    cleaned = cleaned.replace(/[\u{1F600}-\u{1F64F}]/gu, ''); 
+    cleaned = cleaned.replace(/[\u{1F300}-\u{1F5FF}]/gu, ''); 
+    cleaned = cleaned.replace(/[\u{1F680}-\u{1F6FF}]/gu, ''); 
+    cleaned = cleaned.replace(/[\u{2600}-\u{26FF}]/gu, ''); 
+    cleaned = cleaned.replace(/[\u{2700}-\u{27BF}]/gu, ''); 
+    cleaned = cleaned.replace(/[\u{1F900}-\u{1F9FF}]/gu, ''); 
+    cleaned = cleaned.replace(/\s+/g, ' ').trim();
+    
+    return cleaned;
+}
+
+function resetAllTTSButtons() {
+    const allButtons = document.querySelectorAll('.tts-button');
+    allButtons.forEach(btn => {
+        btn.classList.remove('playing', 'loading');
+        btn.querySelector('.tts-text').textContent = 'Listen';
     });
 }

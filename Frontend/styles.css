@@ -54,8 +54,6 @@ body {
     gap: var(--spacing-lg);
     padding: var(--spacing-lg);
 }
-
-/* ==================== SIDEBAR ==================== */
 .sidebar {
     width: 320px;
     background: var(--surface);
@@ -103,7 +101,6 @@ body {
     margin-bottom: var(--spacing-sm);
 }
 
-/* Upload Area */
 .upload-area {
     border: 2px dashed var(--border-color);
     border-radius: var(--radius-lg);
@@ -162,8 +159,6 @@ body {
     color: var(--primary-light);
     border: 1px solid var(--primary-light);
 }
-
-/* Settings */
 .setting-group {
     display: flex;
     flex-direction: column;
@@ -192,7 +187,6 @@ body {
     box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
 }
 
-/* Collection Info */
 .collection-info {
     background-color: rgba(37, 99, 235, 0.05);
     border: 1px solid var(--border-light);
@@ -212,7 +206,6 @@ body {
     color: var(--primary-light);
 }
 
-/* Scrollbar */
 .sidebar::-webkit-scrollbar {
     width: 6px;
 }
@@ -231,7 +224,6 @@ body {
     background: var(--text-tertiary);
 }
 
-/* ==================== MAIN CONTENT ==================== */
 .main-content {
     flex: 1;
     display: flex;
@@ -260,7 +252,6 @@ body {
     color: var(--text-tertiary);
 }
 
-/* Chat Container */
 .chat-container {
     flex: 1;
     overflow-y: auto;
@@ -364,7 +355,6 @@ body {
     margin-top: var(--spacing-sm);
 }
 
-/* Chat Scrollbar */
 .chat-container::-webkit-scrollbar {
     width: 6px;
 }
@@ -381,8 +371,6 @@ body {
 .chat-container::-webkit-scrollbar-thumb:hover {
     background: var(--text-tertiary);
 }
-
-/* ==================== INPUT AREA ==================== */
 .input-area {
     padding: var(--spacing-lg) var(--spacing-xl);
     border-top: 1px solid var(--border-light);
@@ -460,8 +448,6 @@ body {
 .hint {
     display: inline-block;
 }
-
-/* ==================== MODALS ==================== */
 .modal {
     display: none;
     position: fixed;
@@ -510,7 +496,6 @@ body {
     color: var(--text-secondary);
 }
 
-/* ==================== TOAST NOTIFICATIONS ==================== */
 .toast {
     position: fixed;
     bottom: var(--spacing-xl);
@@ -555,7 +540,6 @@ body {
     }
 }
 
-/* ==================== RESPONSIVE DESIGN ==================== */
 @media (max-width: 1024px) {
     .container {
         flex-direction: column;
@@ -605,7 +589,6 @@ body {
     }
 }
 
-/* ==================== ACCESSIBILITY ==================== */
 @media (prefers-reduced-motion: reduce) {
     * {
         animation-duration: 0.01ms !important;
@@ -639,4 +622,87 @@ body {
         background-color: #f1f5f9;
         border-color: #e2e8f0;
     }
+}
+
+.tts-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    padding: 6px 12px;
+    background: rgba(59, 130, 246, 0.1);
+    border: 1px solid rgba(59, 130, 246, 0.3);
+    border-radius: 6px;
+    color: #3b82f6;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.tts-button:hover {
+    background: rgba(59, 130, 246, 0.2);
+    border-color: rgba(59, 130, 246, 0.5);
+    transform: translateY(-1px);
+}
+
+.tts-button.loading {
+    background: rgba(251, 191, 36, 0.1);
+    border-color: rgba(251, 191, 36, 0.3);
+    color: #f59e0b;
+    cursor: wait;
+}
+
+.tts-button.playing {
+    background: rgba(239, 68, 68, 0.1);
+    border-color: rgba(239, 68, 68, 0.3);
+    color: #ef4444;
+}
+
+.tts-button.playing:hover {
+    background: rgba(239, 68, 68, 0.2);
+    border-color: rgba(239, 68, 68, 0.5);
+}
+
+.speaker-icon {
+    width: 16px;
+    height: 16px;
+    stroke-width: 2;
+}
+
+.tts-button.loading .speaker-icon {
+    animation: pulse 1.5s ease-in-out infinite;
+}
+
+.tts-button.playing .speaker-icon {
+    animation: soundwave 0.8s ease-in-out infinite;
+}
+
+@keyframes pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.5;
+    }
+}
+
+@keyframes soundwave {
+    0%, 100% {
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(1.1);
+    }
+}
+
+.tts-text {
+    font-weight: 500;
+    user-select: none;
+}
+
+/* Ensure message content wraps properly */
+.message-content {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
 }
