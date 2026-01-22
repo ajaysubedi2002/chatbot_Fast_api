@@ -199,10 +199,10 @@ Context:
 User Question: {query_text}
 
 Answer:"""
-        api_key = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
-        if not api_key:
-            raise ValueError("API key not found. Set GOOGLE_API_KEY or GEMINI_API_KEY environment variable.")
-        # Initialize the client
+        # api_key = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
+        # if not api_key:
+        #     raise ValueError("API key not found. Set GOOGLE_API_KEY or GEMINI_API_KEY environment variable.")
+        # # Initialize the client
         client = Client()
 
 

@@ -6,8 +6,8 @@ const API_ENDPOINTS = {
     chat: `${API_BASE_URL}/chat`,
 };
 
-// State Management
-let uploadedFileName = null;
+// State Management - with persistence
+let uploadedFileName = sessionStorage.getItem('uploadedFileName') || null;
 let isLoading = false;
 let currentCollectionName = 'sample';
 
@@ -26,25 +26,52 @@ const chunkOverlapInput = document.getElementById('chunkOverlap');
 const topKInput = document.getElementById('topK');
 
 document.addEventListener('DOMContentLoaded', () => {
+    // Prevent any form submissions on the page
+    document.addEventListener('submit', (e) => {
+        e.preventDefault();
+        return false;
+    });
+    
     setupEventListeners();
     checkBackendConnection();
+    restoreUploadStatus();
 });
 
 function setupEventListeners() {
-    uploadArea.addEventListener('click', () => pdfInput.click());
+    // Prevent any default form submission behavior
+    uploadArea.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        pdfInput.click();
+        return false;
+    });
+    
     uploadArea.addEventListener('dragover', handleDragOver);
     uploadArea.addEventListener('dragleave', handleDragLeave);
     uploadArea.addEventListener('drop', handleDrop);
 
-    pdfInput.addEventListener('change', handleFileSelect);
+    pdfInput.addEventListener('change', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        handleFileSelect(e);
+        return false;
+    });
 
     queryInput.addEventListener('keypress', (e) => {
         if (e.key === 'Enter' && !isLoading) {
+            e.preventDefault();
+            e.stopPropagation();
             sendQuery();
+            return false;
         }
     });
 
-    sendBtn.addEventListener('click', sendQuery);
+    sendBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        sendQuery();
+        return false;
+    });
 }
 
 function handleDragOver(e) {
@@ -73,13 +100,19 @@ function handleDrop(e) {
             showError('Please drop a PDF file');
         }
     }
+    return false;
 }
 
 function handleFileSelect(e) {
+    e.preventDefault();
+    e.stopPropagation();
     const files = e.target.files;
     if (files.length > 0) {
         uploadPdf(files[0]);
     }
+    // Reset the input value to allow re-uploading the same file
+    e.target.value = '';
+    return false;
 }
 
 async function uploadPdf(file) {
@@ -111,15 +144,20 @@ async function uploadPdf(file) {
         });
 
         if (!response.ok) {
-            throw new Error(`Upload failed: ${response.status}`);
+            const errorData = await response.json().catch(() => ({}));
+            throw new Error(errorData.detail || `Upload failed: ${response.status}`);
         }
 
         const data = await response.json();
 
         if (data.status === 'success') {
             uploadedFileName = data.filename;
+            // Persist to sessionStorage so it survives reloads
+            sessionStorage.setItem('uploadedFileName', data.filename);
+            sessionStorage.setItem('chunksCreated', data.chunks_created);
+            
             uploadStatus.className = 'upload-status success';
-            uploadStatus.textContent = `${data.filename}\n${data.chunks_created} chunks created`;
+            uploadStatus.textContent = `✓ ${data.filename}\n${data.chunks_created} chunks created`;
             
             addMessage('bot', `📄 Great! I've processed "${data.filename}" with ${data.chunks_created} chunks. Feel free to ask me questions about this document!`);
             
@@ -128,10 +166,20 @@ async function uploadPdf(file) {
     } catch (error) {
         console.error('Upload error:', error);
         uploadStatus.className = 'upload-status error';
-        uploadStatus.textContent = ` Upload failed: ${error.message}`;
+        uploadStatus.textContent = `✗ Upload failed: ${error.message}`;
         showError(`Upload failed: ${error.message}`);
     } finally {
         setLoading(false);
+    }
+}
+
+function restoreUploadStatus() {
+    // Restore upload status if page was reloaded
+    if (uploadedFileName) {
+        const chunksCreated = sessionStorage.getItem('chunksCreated') || 'unknown';
+        uploadStatus.className = 'upload-status success';
+        uploadStatus.textContent = `✓ ${uploadedFileName}\n${chunksCreated} chunks created`;
+        console.log('Restored upload status:', uploadedFileName);
     }
 }
 
@@ -163,7 +211,8 @@ async function sendQuery() {
         );
 
         if (!response.ok) {
-            throw new Error(`Query failed: ${response.status}`);
+            const errorData = await response.json().catch(() => ({}));
+            throw new Error(errorData.detail || `Query failed: ${response.status}`);
         }
 
         const data = await response.json();
@@ -175,7 +224,7 @@ async function sendQuery() {
         }
     } catch (error) {
         console.error('Query error:', error);
-        addMessage('bot', `Error: ${error.message}. Please try again.`);
+        addMessage('bot', `❌ Error: ${error.message}. Please try again.`);
         showError(`Query failed: ${error.message}`);
     } finally {
         setLoading(false);
@@ -251,7 +300,7 @@ function setLoading(loading, message = '') {
 }
 
 function showError(message) {
-    errorToast.textContent = `${message}`;
+    errorToast.textContent = `⚠️ ${message}`;
     errorToast.className = 'toast show';
     setTimeout(() => {
         errorToast.classList.remove('show');
@@ -276,11 +325,11 @@ async function checkBackendConnection() {
         if (response.ok) {
             const data = await response.json();
             console.log('Backend connected:', data);
-            addMessage('bot', ' Backend connected! You can now upload documents and ask questions.');
+            addMessage('bot', '✅ Backend connected! You can now upload documents and ask questions.');
         }
     } catch (error) {
         console.error('Backend connection failed:', error);
-        addMessage('bot', 'Cannot reach the backend server. Make sure it\'s running on http://localhost:8000');
+        addMessage('bot', '⚠️ Cannot reach the backend server. Make sure it\'s running on http://localhost:8000');
         showError('Backend server is not running. Please start the FastAPI server.');
     }
 }
